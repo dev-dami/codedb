@@ -3833,6 +3833,36 @@ test "issue-795: explore: quotes inside Python f-string replacement fields do no
     try testing.expectEqual(@as(usize, 0), hidden.len);
 }
 
+test "issue-795: explore: raw f-string backslash does not escape a replacement field brace" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+    var explorer = Explorer.init(alloc, Explorer.DEFAULT_CONTENT_CACHE_CAPACITY);
+
+    try explorer.indexFile("a.py",
+        \\text = rf"\{"""hello"""}"
+        \\def visible_a():
+        \\    pass
+    );
+    try explorer.indexFile("b.py",
+        \\text = FR'\{'''x'''}'
+        \\def visible_b():
+        \\    pass
+    );
+    try explorer.indexFile("c.py",
+        \\text = f"\"{x}"
+        \\def visible_c():
+        \\    pass
+    );
+
+    const names = [_][]const u8{ "visible_a", "visible_b", "visible_c" };
+    for (names) |name| {
+        const found = try explorer.findAllSymbols(name, alloc);
+        defer alloc.free(found);
+        try testing.expectEqual(@as(usize, 1), found.len);
+    }
+}
+
 test "issue-795: explore: hostile nested Python f-string fields terminate" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
